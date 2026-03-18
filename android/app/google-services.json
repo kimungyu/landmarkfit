@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "1080655542326",
+    "project_id": "landamrkfit",
+    "storage_bucket": "landamrkfit.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1080655542326:android:4d1ed355d3c46b3f62c097",
+        "android_client_info": {
+          "package_name": "com.example.landmarkfit"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDI1VCGzyc6CvF2w0-3py8z4IiZ3jef_us"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1080655542326:android:cea46b8b7920a4a762c097",
+        "android_client_info": {
+          "package_name": "com.example.myapp"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDI1VCGzyc6CvF2w0-3py8z4IiZ3jef_us"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

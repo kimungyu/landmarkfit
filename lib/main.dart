@@ -557,6 +557,30 @@ class _DietPageState extends State<DietPage> {
   }
 }
 
+class ChatMessage {
+  final String role;
+  final String text;
+
+  ChatMessage({
+    required this.role,
+    required this.text,
+  });
+
+  Map<String, dynamic> toMap() {
+    return {
+      'role': role,
+      'text': text,
+    };
+  }
+
+  factory ChatMessage.fromMap(Map<String, dynamic> map) {
+    return ChatMessage(
+      role: map['role'] ?? 'ai',
+      text: map['text'] ?? '',
+    );
+  }
+}
+
 class AICoachPage extends StatefulWidget {
   const AICoachPage({super.key});
 
@@ -565,71 +589,172 @@ class AICoachPage extends StatefulWidget {
 }
 
 class _AICoachPageState extends State<AICoachPage> {
+  static const String _chatStorageKey = 'ai_chat_messages';
+
   final TextEditingController _messageController = TextEditingController();
+  final ScrollController _scrollController = ScrollController();
 
-  final List<Map<String, String>> _messages = [
-    {'role': 'ai', 'text': '안녕! 나는 랜드마크핏 AI 코치야.\n운동, 식단, 습관에 대해 편하게 물어봐.'}
-  ];
+  List<ChatMessage> _messages = [];
+  bool _isLoading = true;
 
-  void _sendMessage() {
+  @override
+  void initState() {
+    super.initState();
+    _loadMessages();
+  }
+
+  Future<void> _loadMessages() async {
+    final prefs = await SharedPreferences.getInstance();
+    final List<String> savedList = prefs.getStringList(_chatStorageKey) ?? [];
+
+    if (savedList.isEmpty) {
+      _messages = [
+        ChatMessage(
+          role: 'ai',
+          text: '안녕! 나는 랜드마크핏 AI 코치야.\n운동, 식단, 습관에 대해 편하게 물어봐.',
+        ),
+      ];
+      await _saveMessages();
+    } else {
+      _messages = savedList
+          .map((item) => ChatMessage.fromMap(jsonDecode(item)))
+          .toList();
+    }
+
+    setState(() {
+      _isLoading = false;
+    });
+
+    _scrollToBottom();
+  }
+
+  Future<void> _saveMessages() async {
+    final prefs = await SharedPreferences.getInstance();
+    final encodedList =
+        _messages.map((message) => jsonEncode(message.toMap())).toList();
+    await prefs.setStringList(_chatStorageKey, encodedList);
+  }
+
+  void _scrollToBottom() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!_scrollController.hasClients) return;
+      _scrollController.animateTo(
+        _scrollController.position.maxScrollExtent,
+        duration: const Duration(milliseconds: 250),
+        curve: Curves.easeOut,
+      );
+    });
+  }
+
+  Future<void> _sendMessage() async {
     final text = _messageController.text.trim();
     if (text.isEmpty) return;
 
     setState(() {
-      _messages.add({'role': 'user', 'text': text});
-      _messages.add({
-        'role': 'ai',
-        'text': '지금은 임시 응답이야.\n나중에 OpenAI API를 연결하면 진짜 AI 답변으로 바뀔 거야.'
-      });
+      _messages.add(ChatMessage(role: 'user', text: text));
+      _messages.add(
+        ChatMessage(
+          role: 'ai',
+          text: '지금은 임시 응답이야.\n나중에 OpenAI API를 연결하면 진짜 AI 답변으로 바뀔 거야.',
+        ),
+      );
     });
 
     _messageController.clear();
+    await _saveMessages();
+    _scrollToBottom();
+  }
+
+  Future<void> _clearChat() async {
+    setState(() {
+      _messages = [
+        ChatMessage(
+          role: 'ai',
+          text: '안녕! 나는 랜드마크핏 AI 코치야.\n운동, 식단, 습관에 대해 편하게 물어봐.',
+        ),
+      ];
+    });
+
+    await _saveMessages();
+
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('채팅을 초기화했어.')),
+    );
+
+    _scrollToBottom();
   }
 
   @override
   void dispose() {
     _messageController.dispose();
+    _scrollController.dispose();
     super.dispose();
+  }
+
+  Widget _buildMessageBubble(ChatMessage msg) {
+    final isUser = msg.role == 'user';
+
+    return Align(
+      alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        constraints: BoxConstraints(
+          maxWidth: MediaQuery.of(context).size.width * 0.75,
+        ),
+        decoration: BoxDecoration(
+          color: isUser ? const Color(0xFFDCC5A7) : Colors.white,
+          borderRadius: BorderRadius.circular(18),
+        ),
+        child: Text(
+          msg.text,
+          style: const TextStyle(
+            fontSize: 14,
+            color: Color(0xFF3F342C),
+            height: 1.4,
+          ),
+        ),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    if (_isLoading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
     return Column(
       children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          child: Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'AI 코치 채팅',
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF4E4035),
+                  ),
+                ),
+              ),
+              TextButton(
+                onPressed: _clearChat,
+                child: const Text('채팅 초기화'),
+              ),
+            ],
+          ),
+        ),
         Expanded(
           child: ListView.builder(
+            controller: _scrollController,
             padding: const EdgeInsets.all(16),
             itemCount: _messages.length,
             itemBuilder: (context, index) {
-              final msg = _messages[index];
-              final isUser = msg['role'] == 'user';
-
-              return Align(
-                alignment:
-                    isUser ? Alignment.centerRight : Alignment.centerLeft,
-                child: Container(
-                  margin: const EdgeInsets.only(bottom: 10),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 12,
-                  ),
-                  constraints: BoxConstraints(
-                    maxWidth: MediaQuery.of(context).size.width * 0.75,
-                  ),
-                  decoration: BoxDecoration(
-                    color: isUser ? const Color(0xFFDCC5A7) : Colors.white,
-                    borderRadius: BorderRadius.circular(18),
-                  ),
-                  child: Text(
-                    msg['text'] ?? '',
-                    style: const TextStyle(
-                      fontSize: 14,
-                      color: Color(0xFF3F342C),
-                      height: 1.4,
-                    ),
-                  ),
-                ),
-              );
+              return _buildMessageBubble(_messages[index]);
             },
           ),
         ),
